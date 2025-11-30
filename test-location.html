@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; font-size: 16px; }
+        #output { background: #f0f0f0; padding: 10px; margin-top: 20px; white-space: pre-wrap; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h1>Location Tracking Test</h1>
+    <button onclick="getLocation()">Get My Location</button>
+    <button onclick="testBackend()">Test Backend API</button>
+    <div id="output"></div>
+
+    <script>
+        function log(message, type = '') {
+            const output = document.getElementById('output');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type ? `class="${type}"` : '';
+            output.innerHTML += `<div ${className}>[${timestamp}] ${message}</div>\n`;
+            console.log(message);
+        }
+
+        function getLocation() {
+            log('Requesting location...');
+            
+            if (!navigator.geolocation) {
+                log('Geolocation is not supported by this browser', 'error');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    log('✅ Location obtained successfully!', 'success');
+                    log(`Latitude: ${position.coords.latitude}`);
+                    log(`Longitude: ${position.coords.longitude}`);
+                    log(`Accuracy: ±${position.coords.accuracy}m`);
+                    
+                    // Try to save to backend
+                    saveLocationToBackend(position.coords.latitude, position.coords.longitude);
+                },
+                (error) => {
+                    let errorMsg = 'Unknown error';
+                    switch (error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg = "Location access denied by user";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg = "Location information unavailable";
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg = "Location request timed out";
+                            break;
+                    }
+                    log(`❌ Location error: ${errorMsg}`, 'error');
+                    log(`Error details: ${JSON.stringify(error)}`);
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 1000
+                }
+            );
+        }
+
+        async function saveLocationToBackend(latitude, longitude) {
+            log(`Attempting to save location to backend: lat=${latitude}, lng=${longitude}`);
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/location', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: 'Test Location',
+                        latitude: latitude,
+                        longitude: longitude,
+                    }),
+                });
+
+                log(`Backend response status: ${response.status}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✅ Location saved to backend successfully!', 'success');
+                    log(`Response: ${JSON.stringify(data)}`);
+                } else {
+                    log(`❌ Backend error: HTTP ${response.status}`, 'error');
+                    const errorText = await response.text();
+                    log(`Error details: ${errorText}`);
+                }
+            } catch (error) {
+                log(`❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testBackend() {
+            log('Testing backend API with dummy data...');
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/location', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: 'Backend Test',
+                        latitude: 40.7128,
+                        longitude: -74.0060,
+                    }),
+                });
+
+                log(`Backend response status: ${response.status}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✅ Backend test successful!', 'success');
+                    log(`Response: ${JSON.stringify(data)}`);
+                } else {
+                    log(`❌ Backend error: HTTP ${response.status}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        // Log initial state
+        log('Location test page loaded. Click "Get My Location" to test browser location, or "Test Backend API" to test the backend directly.');
+    </script>
+</body>
+</html>
